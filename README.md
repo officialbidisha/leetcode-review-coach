@@ -11,6 +11,16 @@ This is an unofficial project. It is not affiliated with, endorsed by or sponsor
 - Shows what is due today, and the number due on the toolbar icon.
 - Lets you search, delete and export (JSON) your problems.
 
+## Screenshots
+
+Shown with sample data.
+
+![Due today tab listing problems to review, each with Again, Hard, Good and Easy buttons](docs/screenshot-1-due-today.jpg)
+
+![Needs rating tab asking how recent accepted solves went](docs/screenshot-2-rate.jpg)
+
+![All problems tab in dark theme, with search and delete](docs/screenshot-3-all-problems.jpg)
+
 ## Install
 
 1. Clone or download this repository.
