@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "LeetCode Review Coach",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Spaced repetition for the problems you submit on LeetCode. Stored only in your browser. Unofficial.",
   "minimum_chrome_version": "111",
   "permissions": ["storage", "alarms"],

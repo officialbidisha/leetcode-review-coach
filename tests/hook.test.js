@@ -12,13 +12,23 @@ function load(responses) {
     postMessage: (message) => posted.push(message),
   };
   const sandbox = {
-    window, URL, Map, WeakMap, JSON, Array,
+    window, URL, Map, WeakMap, JSON, Array, TextDecoder,
     location: { origin: 'https://leetcode.com', href: 'https://leetcode.com/problems/two-sum/', pathname: '/problems/two-sum/' },
     document: { getElementById: () => null },
-    XMLHttpRequest: class { open() {} send() {} },
+    XMLHttpRequest: class {
+      open(method, url) { this.url = url; }
+      addEventListener(type, listener) { this.listener = listener; }
+      send() {
+        const text = JSON.stringify(responses[this.url]);
+        this.response = {
+          blob: () => new Blob([text]), json: () => JSON.parse(text), arraybuffer: () => new TextEncoder().encode(text).buffer,
+        }[this.responseType]?.() ?? text;
+        this.listener?.();
+      }
+    },
   };
   vm.runInNewContext(source, sandbox);
-  return { window, posted };
+  return { window, posted, XMLHttpRequest: sandbox.XMLHttpRequest };
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
@@ -53,3 +63,16 @@ test('a failing request still rejects for the page', async () => {
   const { window } = load({});
   assert.equal((await window.fetch('/other')).ok, true);
 });
+
+// The live site uses blob; the mocked tests once missed that.
+for (const responseType of ['', 'text', 'json', 'blob', 'arraybuffer']) {
+  test(`reads an XHR verdict with responseType "${responseType}"`, async () => {
+    const { posted, XMLHttpRequest } = load({ '/submissions/detail/9/check/': { state: 'SUCCESS', status_code: 11 } });
+    const xhr = Object.assign(new XMLHttpRequest(), { responseType });
+    xhr.open('GET', '/submissions/detail/9/check/');
+    xhr.send();
+    await settle();
+    assert.equal(posted.length, 1);
+    assert.equal(posted[0].payload.statusCode, 11);
+  });
+}

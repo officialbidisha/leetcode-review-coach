@@ -77,6 +77,15 @@
     return result;
   };
 
+  // LeetCode asks for its XHR responses as blobs.
+  async function readJson(xhr) {
+    const body = xhr.response;
+    if (xhr.responseType === 'json') return body;
+    if (xhr.responseType === 'blob') return JSON.parse(await body.text());
+    if (xhr.responseType === 'arraybuffer') return JSON.parse(new TextDecoder().decode(body));
+    return JSON.parse(body);
+  }
+
   const requests = new WeakMap();
   const { open, send } = XMLHttpRequest.prototype;
   XMLHttpRequest.prototype.open = function (...args) {
@@ -87,10 +96,7 @@
     const path = requests.get(this);
     if (path && wanted(path)) {
       this.addEventListener('load', () => {
-        try {
-          const json = this.responseType === 'json' ? this.response : JSON.parse(this.responseText);
-          handle(path, args[0], json);
-        } catch {}
+        readJson(this).then((json) => handle(path, args[0], json)).catch(() => {});
       }, { once: true });
     }
     return send.apply(this, args);
