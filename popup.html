@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>LeetCode Review Coach</title>
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>Review Coach</h1>
+    <button type="button" id="export" class="quiet">Export JSON</button>
+  </header>
+  <p id="stats" class="muted"></p>
+  <div role="tablist" aria-label="Problem lists">
+    <button type="button" role="tab" id="tab-due" aria-controls="panel-due">Due today <span class="count"></span></button>
+    <button type="button" role="tab" id="tab-unrated" aria-controls="panel-unrated">Needs rating <span class="count"></span></button>
+    <button type="button" role="tab" id="tab-all" aria-controls="panel-all">All <span class="count"></span></button>
+  </div>
+  <main>
+    <section role="tabpanel" id="panel-due" aria-labelledby="tab-due"></section>
+    <section role="tabpanel" id="panel-unrated" aria-labelledby="tab-unrated" hidden></section>
+    <section role="tabpanel" id="panel-all" aria-labelledby="tab-all" hidden>
+      <input type="search" id="search" placeholder="Search title, topic or difficulty" aria-label="Search problems">
+      <div id="all-list"></div>
+    </section>
+  </main>
+  <p id="error" role="alert"></p>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

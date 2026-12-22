@@ -1,109 +1,65 @@
-var currentTab;
-var version = "1.0";
-let problemId;
-let response;
+import { emptyData, isSlug, parseMeta, parseVerdict, rate, recordMeta, recordOpen, recordVerdict, remove, stats } from './core.js';
 
+const ALARM = 'badge';
 
+const load = async () => ({ ...emptyData(), ...(await chrome.storage.local.get(Object.keys(emptyData()))) });
 
-chrome.tabs.onUpdated.addListener(async () => {
-  chrome.tabs.query(
-    //get current Tab
-    {
-      currentWindow: true,
-      active: true,
-    },
-    function (tabArray) {
-      currentTab = tabArray[0];
-      if (!currentTab.url.startsWith("chrome:")) {
-        chrome.debugger.attach(
-          {
-            //debug at current tab
-            tabId: currentTab.id,
-          },
-          version,
-          onAttach.bind(null, currentTab.id)
-        );
-      }
-    }
-  );
+async function updateBadge(data) {
+  const { due } = stats(data ?? (await load()), Date.now());
+  await chrome.action.setBadgeBackgroundColor({ color: '#3b47b8' });
+  await chrome.action.setBadgeTextColor({ color: '#ffffff' });
+  await chrome.action.setBadgeText({ text: due ? (due > 99 ? '99+' : String(due)) : '' });
+}
+
+// All writes go through one queue so that concurrent messages cannot overwrite each other.
+let queue = Promise.resolve();
+function update(change) {
+  const run = queue.then(async () => {
+    const data = change(await load());
+    await chrome.storage.local.set(data);
+    await updateBadge(data);
+  });
+  queue = run.catch(() => {});
+  return run;
+}
+
+function changeFor(message, sender) {
+  if (sender.id !== chrome.runtime.id || !message) return null;
+  const { type, payload } = message;
+  const now = Date.now();
+  // Popup messages change ratings and delete records, so content scripts may not send them.
+  if (sender.url?.startsWith(chrome.runtime.getURL(''))) {
+    if (type === 'rate' && isSlug(payload?.slug)) return (d) => rate(d, payload.slug, payload.rating, payload.reason, payload.ofSolve === true, now);
+    if (type === 'delete' && isSlug(payload?.slug)) return (d) => remove(d, payload.slug);
+    return null;
+  }
+  if (!sender.url?.startsWith('https://leetcode.com/')) return null;
+  if (type === 'opened' && isSlug(payload?.slug)) return (d) => recordOpen(d, payload.slug, now);
+  if (type === 'meta') {
+    const meta = parseMeta(payload);
+    return meta && ((d) => recordMeta(d, meta));
+  }
+  if (type === 'verdict') {
+    const verdict = parseVerdict(payload);
+    return verdict && ((d) => recordVerdict(d, verdict, now));
+  }
+  return null;
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  const change = changeFor(message, sender);
+  if (!change) return false;
+  update(change).then(() => sendResponse({ ok: true }), () => sendResponse({ ok: false }));
+  return true;
 });
 
-function onAttach(tabId) {
-  chrome.debugger
-    .sendCommand(
-      {
-        //first enable the Network
-        tabId: tabId,
-      },
-      "Network.enable"
-    )
-}
-chrome.debugger.onEvent.addListener(allEventHandler);
-
-function allEventHandler(debuggeeId, message, params) {
-  if (currentTab.id != debuggeeId.tabId) {
-    return;
-  }
-
-  if (message == "Network.responseReceived") {
-    chrome.debugger.sendCommand(
-      {
-        tabId: debuggeeId.tabId,
-      },
-      "Network.getResponseBody",
-      {
-        requestId: params.requestId,
-      },
-      function (response) {
-        if (response?.body) {
-          try {
-            let res = JSON.parse(response.body);
-            // console.log(
-            //   "Parsed Response",
-            //   res?.upid + " " + res?.result_code + " " + res?.time
-            // );
-            response = res;
-
-            if (
-              res?.upid &&
-              (res?.result_code == "accepted" ||
-                res?.result_code == "compile" || res?.result_code === "wrong") &&
-              res?.time
-            ) {
-              chrome.tabs.sendMessage(currentTab.id, {
-                problemId: problemId,
-                resultCode:
-                  res?.result_code === "compile"
-                    ? "having compilation error"
-                    : res?.result_code,
-              });
-            }
-          } catch (e) {}
-        }
-      }
-    );
-  }
+async function ensureAlarm() {
+  if (!(await chrome.alarms.get(ALARM))) await chrome.alarms.create(ALARM, { periodInMinutes: 30 });
+  await updateBadge();
 }
 
-chrome.runtime.onMessage.addListener(function (message, sender) {
-  if (!message || typeof message !== "object" || !sender.tab) {
-    return;
-  }
-
-  switch (message.action) {
-    case "receiveBodyText": {
-      problemId = sender.tab.url.substring(sender.tab.url.lastIndexOf("/") + 1);
-      break;
-    }
-  }
-
-  if (message && message.type === "notification") {
-    isTypeNotification = true;
-
-    let datum = {
-      ...message.options,
-    };
-
-    chrome.notifications.create("", datum);
-  }
+chrome.runtime.onInstalled.addListener(ensureAlarm);
+chrome.runtime.onStartup.addListener(ensureAlarm);
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === ALARM) updateBadge();
 });

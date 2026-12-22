@@ -1,26 +1,28 @@
 {
-    "manifest_version": 3,
-    "name": "CodechefNotifier",
-    "version": "1.0",
-    "description": "Notifier for CodeChef",
-    "action": {
-        "default_popup": "index.html"
+  "manifest_version": 3,
+  "name": "LeetCode Review Coach",
+  "version": "1.0.0",
+  "description": "Spaced repetition for the problems you submit on LeetCode. Stored only in your browser. Unofficial.",
+  "minimum_chrome_version": "111",
+  "permissions": ["storage", "alarms"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": {
+    "default_title": "LeetCode Review Coach",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png" }
+  },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "content_scripts": [
+    {
+      "matches": ["https://leetcode.com/*"],
+      "js": ["page-hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
     },
-    "permissions": [
-        "webRequest", "debugger", "tabs", "<all_urls>", "notifications", "scripting",
-        "activeTab"
-    ],
-    "host_permissions": [
-        "https://www.codechef.com/"
-    ],
-    "background": {
-        "service_worker": "background.js"
-    },
-    "content_scripts":[
-        {
-            "matches":["<all_urls>"],
-            "js":["contentScript.js"]
-        }
-    ]
-
+    {
+      "matches": ["https://leetcode.com/*"],
+      "js": ["relay.js"],
+      "run_at": "document_start"
+    }
+  ]
 }
